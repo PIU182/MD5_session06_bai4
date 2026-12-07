@@ -1,0 +1,66 @@
+name: banking-compose-bai1
+
+services:
+  core-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: banking_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: "${DB_PASSWORD:-123456}"
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d banking_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+    networks:
+      - banking-network
+
+  account-service:
+    build:
+      context: ./account-service
+      dockerfile: Dockerfile
+    image: account-service:latest
+    ports:
+      - "8080:8080"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://core-db:5432/banking_db
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: "${DB_PASSWORD:-123456}"
+    depends_on:
+      core-db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/api/health/db"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+    networks:
+      - banking-network
+
+  transaction-service:
+    build:
+      context: ./transaction-service
+      dockerfile: Dockerfile
+    image: transaction-service:latest
+    ports:
+      - "8081:8081"
+    environment:
+      ACCOUNT_SERVICE_URL: http://account-service:8080
+    depends_on:
+      account-service:
+        condition: service_healthy
+    networks:
+      - banking-network
+
+volumes:
+  pg-data:
+    name: pg-data
+
+networks:
+  banking-network:
+    name: banking-network
+    driver: bridge

@@ -1,0 +1,342 @@
+{
+  "info": {
+    "name": "Banking - Transaction Service",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Run both Setup requests before cases 01-07. New account numbers are generated per execution. This verifies accounts only; no money is transferred."
+  },
+  "variable": [
+    {
+      "key": "accountBaseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "transactionBaseUrl",
+      "value": "http://localhost:8081"
+    },
+    {
+      "key": "sourceId",
+      "value": "1"
+    },
+    {
+      "key": "destinationId",
+      "value": "2"
+    },
+    {
+      "key": "sourceNumber",
+      "value": ""
+    },
+    {
+      "key": "destinationNumber",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Setup - Create source account",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{accountBaseUrl}}/api/accounts",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"accountNumber\":\"{{sourceNumber}}\",\"ownerName\":\"Nguyen Van An\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set(\"sourceNumber\", String(Date.now()) + \"01\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "if (pm.response.code === 201) pm.collectionVariables.set(\"sourceId\", String(pm.response.json().id));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Setup - Create destination account",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{accountBaseUrl}}/api/accounts",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"accountNumber\":\"{{destinationNumber}}\",\"ownerName\":\"Tran Thi Binh\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set(\"destinationNumber\", String(Date.now()) + \"02\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "if (pm.response.code === 201) pm.collectionVariables.set(\"destinationId\", String(pm.response.json().id));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "01 - Valid transfer verification",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{transactionBaseUrl}}/api/transactions/transfer",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"sourceAccountId\":{{sourceId}},\"destinationAccountId\":{{destinationId}},\"amount\":50000.00}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Validation only\", () => pm.expect(pm.response.json().status).to.eql(\"VALIDATED\"));",
+              "pm.test(\"Request ID\", () => pm.expect(pm.response.json().requestId).to.be.a(\"string\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 - Missing source",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{transactionBaseUrl}}/api/transactions/transfer",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"sourceAccountId\":9223372036854775807,\"destinationAccountId\":{{destinationId}},\"amount\":50000}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));",
+              "pm.test(\"Source not found\", () => pm.expect(pm.response.json().message).to.eql(\"Source account not found\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 - Missing destination",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{transactionBaseUrl}}/api/transactions/transfer",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"sourceAccountId\":{{sourceId}},\"destinationAccountId\":9223372036854775807,\"amount\":50000}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 - Negative amount",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{transactionBaseUrl}}/api/transactions/transfer",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"sourceAccountId\":{{sourceId}},\"destinationAccountId\":{{destinationId}},\"amount\":-1}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 - Same account",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{transactionBaseUrl}}/api/transactions/transfer",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"sourceAccountId\":{{sourceId}},\"destinationAccountId\":{{sourceId}},\"amount\":50000}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 - Missing source ID",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{transactionBaseUrl}}/api/transactions/transfer",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"destinationAccountId\":{{destinationId}},\"amount\":50000}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 - Verify source balance unchanged",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{accountBaseUrl}}/api/accounts/{{sourceId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"New account balance remains zero\", () => pm.expect(pm.response.json().balance).to.eql(0));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
